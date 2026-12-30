@@ -1,0 +1,27 @@
+name: Build APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: unzip -q vani-project.zip -d app-src
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - id: ver
+        run: echo "gradle=$(sed -n 's/.*gradle-\([0-9.]*\)-\(bin\|all\)\.zip.*/\1/p' app-src/gradle/wrapper/gradle-wrapper.properties)" >> "$GITHUB_OUTPUT"
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: ${{ steps.ver.outputs.gradle }}
+      - run: gradle assembleDebug --stacktrace
+        working-directory: app-src
+      - run: |
+          cp app-src/app/build/outputs/apk/debug/app-debug.apk vani.apk
+          gh release create "build-${{ github.run_number }}" vani.apk --title "Vani build ${{ github.run_number }}" --notes "Debug APK"
+        env:
+          GH_TOKEN: ${{ github.token }}
